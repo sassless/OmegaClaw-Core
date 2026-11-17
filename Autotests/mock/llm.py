@@ -94,10 +94,12 @@ class LlmMockAgent:
     def _make_llm_response(self, calls: [(str, dict[str, str])]) -> LLMResponse:
         response = LLMResponse()
         id = 0
-        for (func, args) in calls:
+        for call in calls:
+            func, args = call[0], call[1]
+            call_id = call[2] if len(call) > 2 else f"mockid#{id}"
             response.add_tool_call(LLMToolCall()
                                    .with_name(func)
-                                   .with_id(f"mockid#{id}")
+                                   .with_id(call_id)
                                    .with_arguments(args))
             id = id + 1
         return response
