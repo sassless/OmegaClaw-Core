@@ -78,6 +78,21 @@ class TestLlmMock:
     def test_clear_unknown_answer(self, agent, controller):
         assert controller.clear_answer("never set")
 
+    def test_call_with_own_id(self, agent, controller):
+        assert controller.set_answer("hello", [("send", {"content": "world"}, "hostile id")])
+        assert agent.chat(_llm_request('test: hello')) == _llm_response("world", "hostile id")
+
+    def test_own_id_does_not_shift_counter(self, agent, controller):
+        assert controller.set_answer("hello", [
+            ("send", {"content": "a"}),
+            ("send", {"content": "b"}, "own id"),
+            ("send", {"content": "c"}),
+        ])
+        expected = LLMResponse()
+        for call_id, content in (("mockid#0", "a"), ("own id", "b"), ("mockid#2", "c")):
+            expected.add_tool_call(LLMToolCall().with_name("send").with_id(call_id).add_argument("content", content))
+        assert agent.chat(_llm_request('test: hello')) == expected
+
     def test_context_manager(self, agent):
         with llm_mock_controller(address=TEST_ADDRESS) as controller:
             assert controller.set_answer("hello", _llm_response_json("world"))
@@ -98,9 +113,9 @@ def _llm_request(msg):
 def _llm_response_json(msg):
     return [("send", { "content": msg })]
 
-def _llm_response(msg):
+def _llm_response(msg, call_id="mockid#0"):
     return (LLMResponse().add_tool_call(
         LLMToolCall().with_name("send")
-        .with_id("mockid#0")
+        .with_id(call_id)
         .add_argument("content", msg)))
 
